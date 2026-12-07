@@ -36,7 +36,20 @@
             @foreach($cart as $id => $item)
                 @php 
                     $subtotal = $item['harga'] * $item['jumlah']; 
-                    $totalSemua += $subtotal; 
+                    $totalSemua += $subtotal;
+
+                    $rawFoto = $item['foto'] ?? ($item['gambar'] ?? null);
+                    $namaFileFoto = !empty($rawFoto) ? basename($rawFoto) : null;
+
+                    if (!empty($rawFoto) && filter_var($rawFoto, FILTER_VALIDATE_URL)) {
+                        $urlFoto = $rawFoto;
+                    } elseif ($namaFileFoto && file_exists(public_path('uploads/bandeng/' . $namaFileFoto))) {
+                        $urlFoto = asset('uploads/bandeng/' . $namaFileFoto);
+                    } elseif ($namaFileFoto && file_exists(public_path('image/' . $namaFileFoto))) {
+                        $urlFoto = asset('image/' . $namaFileFoto);
+                    } else {
+                        $urlFoto = asset('image/Bandeng1.jpeg');
+                    }
                 @endphp
                 
                 <div class="p-3 rounded-4 d-flex align-items-center justify-content-between gap-3" 
@@ -47,7 +60,7 @@
                             box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.25);">
                     
                     <div style="width: 120px; height: 90px; border-radius: 12px; overflow: hidden; flex-shrink: 0;" class="shadow-sm">
-                        <img src="{{ isset($item['foto']) && $item['foto'] ? asset('uploads/bukti/' . basename($item['foto'])) : (isset($item['gambar']) ? asset('image/' . $item['gambar']) : asset('image/Bandeng1.jpeg')) }}" alt="{{ $item['nama'] }}" class="w-100 h-100 object-fit-cover">
+                        <img src="{{ $urlFoto }}" alt="{{ $item['nama'] }}" class="w-100 h-100 object-fit-cover">
                     </div>
 
                     <div class="flex-grow-1">

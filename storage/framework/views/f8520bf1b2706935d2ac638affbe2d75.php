@@ -1,5 +1,3 @@
-
-
 <?php $__env->startSection('title', 'Profil Saya - Bandeng Samudera'); ?>
 
 <?php $__env->startSection('content'); ?>

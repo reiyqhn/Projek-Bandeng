@@ -12,20 +12,17 @@ use App\Models\Customer;
 class PesananController extends Controller
 {
     public function index(Request $request){
-        $cari = $request->input('cari');
+        $cari = trim((string) $request->input('cari', ''));
         $query = Produk::query();
 
-        if ($cari) {
-            $kataKuncis = explode(' ', $cari);
+        if ($cari !== '') {
+            $kataKuncis = preg_split('/\s+/', $cari);
 
-            $query->where(function($q) use ($kataKuncis) {
-                foreach ($kataKuncis as $kata) {
-                    if (!empty($kata)) {
-                        $q->orWhere('nama_bandeng', 'LIKE', '%' . $kata . '%')
-                          ->orWhere('deskripsi', 'LIKE', '%' . $kata . '%');
-                    }
+            foreach ($kataKuncis as $kata) {
+                if ($kata !== '') {
+                    $query->where('nama_bandeng', 'LIKE', '%' . $kata . '%');
                 }
-            });
+            }
         }
 
         $produks = $query->get();
@@ -54,12 +51,16 @@ class PesananController extends Controller
 
         if (isset($cart[$request->produk_id])) {
             $cart[$request->produk_id]['jumlah'] += $request->jumlah;
+            $cart[$request->produk_id]['nama'] = $produk->nama_bandeng;
+            $cart[$request->produk_id]['harga'] = $produk->harga;
+            $cart[$request->produk_id]['foto'] = $produk->foto;
         } else {
             $cart[$request->produk_id] = [
                 '_id' => $produk->id_bandeng,
                 'nama' => $produk->nama_bandeng,
                 'harga' => $produk->harga,
                 'jumlah' => $request->jumlah,
+                'foto' => $produk->foto,
             ];
         }
 
@@ -70,6 +71,28 @@ class PesananController extends Controller
 
     public function keranjang(){
         $cart = session()->get('cart', []);
+        $updated = false;
+
+        foreach ($cart as $id => &$item) {
+            $produk = Produk::where('id_bandeng', $item['_id'] ?? $id)->first();
+            if ($produk) {
+                $item['nama'] = $produk->nama_bandeng;
+                $item['harga'] = $produk->harga;
+                $item['foto'] = $produk->foto;
+                if ($produk->stok <= 0) {
+                    unset($cart[$id]);
+                } elseif ($item['jumlah'] > $produk->stok) {
+                    $item['jumlah'] = $produk->stok;
+                }
+                $updated = true;
+            }
+        }
+        unset($item);
+
+        if ($updated) {
+            session()->put('cart', $cart);
+        }
+
         return view('pesanan.keranjang', compact('cart'));
     }
 
@@ -89,8 +112,27 @@ class PesananController extends Controller
         }
 
         $totalHarga = 0;
-        foreach ($cart as $item) {
+        foreach ($cart as $id => &$item) {
+            $produk = Produk::where('id_bandeng', $item['_id'] ?? $id)->first();
+            if ($produk) {
+                $item['nama'] = $produk->nama_bandeng;
+                $item['harga'] = $produk->harga;
+                $item['foto'] = $produk->foto;
+                if ($produk->stok <= 0) {
+                    unset($cart[$id]);
+                    continue;
+                } elseif ($item['jumlah'] > $produk->stok) {
+                    $item['jumlah'] = $produk->stok;
+                }
+            }
             $totalHarga += $item['harga'] * $item['jumlah'];
+        }
+        unset($item);
+
+        session()->put('cart', $cart);
+
+        if (empty($cart)) {
+            return redirect()->route('pesanan.keranjang')->with('error', 'Stok produk di keranjang sudah habis.');
         }
 
         return view('pesanan.checkout', compact('cart', 'totalHarga'));
@@ -344,6 +386,7 @@ class PesananController extends Controller
                                 'nama' => $infoBandeng->nama_bandeng,
                                 'harga' => $infoBandeng->harga,
                                 'jumlah' => $detail->jumlah,
+                                'foto' => $infoBandeng->foto,
                             ];
                         }
                     }

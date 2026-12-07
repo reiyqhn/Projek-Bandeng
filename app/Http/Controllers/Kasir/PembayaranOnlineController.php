@@ -14,10 +14,9 @@ class PembayaranOnlineController extends Controller
     public function index(Request $request)
     {
         $pembayarans = Transaction::with('customer')
-            ->where(function ($query) {
-                $query->where('status_pembayaran', 'LIKE', '%Menunggu%')
-                      ->orWhere('status_pembayaran', 'LIKE', '%Belum%');
-            })
+            ->where('status_pembayaran', 'Belum Lunas')
+            ->whereNotNull('bukti_pembayaran')
+            ->where('bukti_pembayaran', '!=', '')
             ->latest('tanggal_penjualan')
             ->get();
 

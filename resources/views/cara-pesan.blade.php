@@ -15,25 +15,42 @@
     }
 
     h1 {
-      color: #00e5ff;
+      font-size: 36px;
+      font-weight: 700;
       margin-bottom: 12px;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 209, 169, 0.82) 48%, rgba(255, 152, 0, 0.78) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline-block;
     }
 
     .judul p {
-      color: #cfd8dc;
+      color: rgba(148, 163, 184, 0.82);
     }
 
     .langkah {
       display: flex;
       align-items: flex-start;
       gap: 20px;
-      background: rgba(13, 38, 59, 0.55);
+      background: rgba(8, 30, 48, 0.14);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       padding: 22px;
       margin-bottom: 18px;
-      border-radius: 12px;
-      border: 1px solid rgba(0, 229, 255, 0.25);
+      border-radius: 14px;
+      border-top: 1px solid rgba(255, 152, 0, 0.2);
+      border-right: 1px solid rgba(255, 255, 255, 0.15);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+      border-left: 1px solid rgba(255, 255, 255, 0.15);
+      transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .langkah:hover {
+      transform: translateY(-3px);
+      background: rgba(8, 30, 48, 0.24);
+      border-color: rgba(255, 255, 255, 0.28);
+      border-top-color: rgba(255, 152, 0, 0.4);
     }
 
     .nomor {
@@ -42,38 +59,42 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      background: #00e5ff;
-      color: #02121e;
+      background: linear-gradient(135deg, rgba(255, 152, 0, 0.84), rgba(251, 140, 0, 0.84));
+      color: rgba(255, 255, 255, 0.96);
       border-radius: 50%;
       font-size: 18px;
-      font-weight: bold;
+      font-weight: 700;
     }
 
     .isi h3 {
-      color: #00e5ff;
-      margin: 0 0 10px;
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0 0 8px;
     }
 
     .isi p {
-      color: #cfd8dc;
+      color: rgba(148, 163, 184, 0.82);
       line-height: 1.7;
       margin: 0;
     }
 
     .tombol {
       display: inline-block;
-      margin: 20px 5px 0;
+      margin: 20px 6px 0;
       padding: 12px 22px;
-      background: #ff9800;
-      color: #ffffff;
+      background: linear-gradient(90deg, rgba(255, 152, 0, 0.84), rgba(251, 140, 0, 0.84));
+      color: rgba(255, 255, 255, 0.96);
       text-decoration: none;
-      border-radius: 6px;
-      font-weight: bold;
-      transition: 0.3s;
+      border-radius: 8px;
+      font-weight: 700;
+      transition: transform 0.25s ease, filter 0.25s ease;
     }
 
     .tombol:hover {
-      background: #e68900;
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+      color: #ffffff;
     }
 
     .aksi {
@@ -83,9 +104,9 @@
     footer {
       text-align: center;
       padding: 25px;
-      color: #9eacb5;
+      color: rgba(148, 163, 184, 0.78);
       font-size: 13px;
-      border-top: 1px solid rgba(0, 229, 255, 0.15);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
       margin-top: 50px;
     }
   </style>
@@ -96,16 +117,16 @@
     <div class="judul">
       <h1>Cara Pemesanan</h1>
       <p>
-        Ikuti langkah-langkah berikut untuk memesan produk Bandeng Samudra.
+        Ikuti langkah berikut untuk memesan produk Bandeng Samudra Temanggung.
       </p>
     </div>
 
     <div class="langkah">
       <div class="nomor">1</div>
       <div class="isi">
-        <h3>Pilih Produk</h3>
+        <h3>Pilih Produk Bandeng</h3>
         <p>
-          Buka halaman Bandeng untuk melihat informasi produk yang tersedia.
+          Buka bagian Bandeng atau gunakan kolom pencarian untuk memilih varian produk, lalu klik Lihat Detail untuk mengecek stok dan harga per satuan.
         </p>
       </div>
     </div>
@@ -113,9 +134,9 @@
     <div class="langkah">
       <div class="nomor">2</div>
       <div class="isi">
-        <h3>Hubungi Kami</h3>
+        <h3>Masuk Akun &amp; Tentukan Jumlah</h3>
         <p>
-          Hubungi Bandeng Samudra untuk menanyakan harga, ketersediaan produk, dan informasi pemesanan.
+          Login ke akun kamu (atau daftar terlebih dahulu bila belum punya akun), masukkan jumlah pesanan sesuai stok tersedia, dan lengkapi detail pemesanan.
         </p>
       </div>
     </div>
@@ -123,9 +144,9 @@
     <div class="langkah">
       <div class="nomor">3</div>
       <div class="isi">
-        <h3>Lakukan Pemesanan</h3>
+        <h3>Lakukan Pembayaran</h3>
         <p>
-          Sampaikan produk dan jumlah yang ingin dipesan, kemudian ikuti petunjuk pemesanan yang diberikan.
+          Selesaikan pembayaran sesuai instruksi yang tampil pada pesanan kamu, lalu simpan atau unggah bukti pembayaran bila diminta.
         </p>
       </div>
     </div>
@@ -133,15 +154,15 @@
     <div class="langkah">
       <div class="nomor">4</div>
       <div class="isi">
-        <h3>Lakukan Pembayaran</h3>
+        <h3>Konfirmasi &amp; Pengiriman</h3>
         <p>
-          Ikuti informasi pembayaran yang diberikan dan konfirmasikan pembayaran kepada pihak Bandeng Samudra.
+          Pesanan akan diproses oleh pihak Bandeng Samudra setelah pembayaran terkonfirmasi. Jika butuh bantuan tambahan, hubungi kontak resmi kami.
         </p>
       </div>
     </div>
 
     <div class="aksi">
-      <a href="{{ url('/bandeng') }}" class="tombol">
+      <a href="{{ url('/#daftar-bandeng') }}" class="tombol">
         Lihat Produk Bandeng
       </a>
 

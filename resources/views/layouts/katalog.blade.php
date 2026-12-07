@@ -11,7 +11,7 @@
     html, body {
       width: 100%;
       max-width: 100vw;
-      overflow-x: hidden !important;
+      overflow-x: hidden;
       margin: 0;
       padding: 0;
     }
@@ -53,14 +53,23 @@
       padding: 0 30px;
       height: 90px;
       border-bottom: 1px solid rgba(0, 229, 255, 0.15);
-      background: rgba(2, 18, 30, 0.65);
+      background: rgba(2, 18, 30, 0.85);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      position: sticky;
+      position: fixed;
       top: 0;
+      left: 0;
       z-index: 1000;
       width: 100%;
       max-width: 100vw;
+    }
+
+    main {
+      padding-top: 90px;
+    }
+
+    main section[id] {
+      scroll-margin-top: 102px;
     }
 
     .nav-brand {
@@ -96,19 +105,14 @@
       height: 100%;
       display: flex;
       align-items: center;
-      transition: color 0.3s;
+      transition: color 0.25s ease;
     }
 
     .nav-menu a:hover {
       color: #00e5ff;
     }
 
-    .nav-menu a.active {
-      color: #ffffff;
-      font-weight: 600;
-    }
-
-    .nav-menu a.active::after {
+    .nav-menu a::after {
       content: '';
       position: absolute;
       bottom: -1px;
@@ -118,6 +122,19 @@
       background-color: #00e5ff;
       border-radius: 2px 2px 0 0;
       box-shadow: 0 0 12px #00e5ff;
+      opacity: 0;
+      transform: scaleX(0.4);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .nav-menu a.active {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .nav-menu a.active::after {
+      opacity: 1;
+      transform: scaleX(1);
     }
 
     .nav-right {
@@ -159,7 +176,7 @@
       padding: 9px 22px;
       border-radius: 8px;
       transition: all 0.3s;
-      white-space: nowrap; /* Mencegah teks tombol turun atau melebar */
+      white-space: nowrap;
     }
 
     .btn-login {
@@ -193,12 +210,12 @@
       </a>
     </div>
 
-    <ul class="nav-menu">
-      <li><a href="{{ url('/') }}" class="{{ request()->is('/') ? 'active' : '' }}">Beranda</a></li>
-      <li><a href="{{ url('/tentang-kami') }}" class="{{ request()->is('tentang-kami') ? 'active' : '' }}">Tentang Kami</a></li>
-      <li><a href="{{ url('/bandeng') }}" class="{{ request()->is('bandeng') ? 'active' : '' }}">Bandeng</a></li>
+    <ul class="nav-menu" id="headerNavMenu">
+      <li><a href="{{ url('/') }}" data-section="top" class="{{ request()->is('/') && !request()->filled('cari') ? 'active' : '' }}">Beranda</a></li>
+      <li><a href="{{ request()->is('/') ? '#daftar-bandeng' : url('/#daftar-bandeng') }}" data-section="daftar-bandeng" class="{{ request()->is('bandeng') || request()->filled('cari') ? 'active' : '' }}">Bandeng</a></li>
       <li><a href="{{ url('/cara-pesan') }}" class="{{ request()->is('cara-pesan') ? 'active' : '' }}">Cara Pesan</a></li>
       <li><a href="{{ url('/kontak') }}" class="{{ request()->is('kontak') ? 'active' : '' }}">Kontak</a></li>
+      <li><a href="{{ request()->is('/') ? '#tentang-kami' : url('/#tentang-kami') }}" data-section="tentang-kami" class="{{ request()->is('tentang-kami') ? 'active' : '' }}">Tentang Kami</a></li>
     </ul>
 
     <div class="nav-range nav-right">
@@ -217,6 +234,149 @@
   <main>
     @yield('content')
   </main>
+
+  <script>
+    (function () {
+      const navLinks = Array.from(document.querySelectorAll('#headerNavMenu a[data-section]'));
+      if (!navLinks.length) return;
+
+      const navbarHeight = 90;
+      const extraOffset = 14;
+      let isAnimatingScroll = false;
+      let scrollAnimationId = null;
+
+      function setActiveLink(targetKey) {
+        navLinks.forEach((link) => {
+          link.classList.toggle('active', link.getAttribute('data-section') === targetKey);
+        });
+      }
+
+      function animateScrollTo(targetY, duration = 650, onDone = null) {
+        if (scrollAnimationId) {
+          cancelAnimationFrame(scrollAnimationId);
+        }
+        const startY = window.scrollY || window.pageYOffset || 0;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const clampedTargetY = Math.min(Math.max(0, targetY), maxScroll);
+        const distance = clampedTargetY - startY;
+
+        if (Math.abs(distance) < 2) {
+          window.scrollTo(0, clampedTargetY);
+          if (typeof onDone === 'function') onDone();
+          return;
+        }
+
+        isAnimatingScroll = true;
+        const startTime = performance.now();
+
+        function easeInOutCubic(t) {
+          return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        function step(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(1, elapsed / duration);
+          const eased = easeInOutCubic(progress);
+          window.scrollTo(0, startY + distance * eased);
+
+          if (progress < 1) {
+            scrollAnimationId = requestAnimationFrame(step);
+          } else {
+            isAnimatingScroll = false;
+            scrollAnimationId = null;
+            if (typeof onDone === 'function') onDone();
+          }
+        }
+
+        scrollAnimationId = requestAnimationFrame(step);
+      }
+
+      function updateActiveOnScroll() {
+        if (isAnimatingScroll) return;
+
+        const sectionLinks = navLinks.filter((link) => link.getAttribute('data-section') !== 'top');
+        const sections = sectionLinks
+          .map((link) => {
+            const id = link.getAttribute('data-section');
+            const el = document.getElementById(id);
+            return el ? { id, el } : null;
+          })
+          .filter(Boolean);
+
+        if (!sections.length) return;
+
+        const currentScroll = (window.scrollY || window.pageYOffset || 0) + navbarHeight + extraOffset + 24;
+        const nearBottom = window.innerHeight + (window.scrollY || window.pageYOffset || 0) >= document.documentElement.scrollHeight - 20;
+
+        if (nearBottom) {
+          setActiveLink(sections[sections.length - 1].id);
+          return;
+        }
+
+        let activeId = 'top';
+        for (const item of sections) {
+          if (item.el.offsetTop <= currentScroll) {
+            activeId = item.id;
+          }
+        }
+        setActiveLink(activeId);
+      }
+
+      navLinks.forEach((link) => {
+        link.addEventListener('click', function (e) {
+          const key = this.getAttribute('data-section');
+          const href = this.getAttribute('href') || '';
+
+          if (key === 'top' && (href === '{{ url('/') }}' || href === '/')) {
+            const topSection = document.querySelector('main');
+            if (topSection && window.location.pathname === '/') {
+              e.preventDefault();
+              setActiveLink('top');
+              animateScrollTo(0, 600, function () {
+                if (window.location.hash) {
+                  history.replaceState(null, '', '/');
+                }
+              });
+            }
+            return;
+          }
+
+          const hashIndex = href.indexOf('#');
+          if (hashIndex !== -1) {
+            const targetId = href.slice(hashIndex + 1);
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) {
+              e.preventDefault();
+              setActiveLink(key);
+              const destinationY = targetEl.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - navbarHeight - extraOffset;
+              animateScrollTo(destinationY, 680, function () {
+                history.replaceState(null, '', '#' + targetId);
+                updateActiveOnScroll();
+              });
+            }
+          }
+        });
+      });
+
+      window.addEventListener('scroll', updateActiveOnScroll, { passive: true });
+      window.addEventListener('load', function () {
+        if (window.location.hash) {
+          const targetId = window.location.hash.slice(1);
+          const targetEl = document.getElementById(targetId);
+          const matchingLink = navLinks.find((link) => link.getAttribute('data-section') === targetId);
+          if (matchingLink) setActiveLink(targetId);
+          if (targetEl) {
+            const destinationY = targetEl.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - navbarHeight - extraOffset;
+            setTimeout(function () {
+              animateScrollTo(destinationY, 650);
+            }, 60);
+          }
+        } else {
+          updateActiveOnScroll();
+        }
+      });
+    })();
+  </script>
 
 </body>
 </html>

@@ -59,10 +59,8 @@
                 $namaFileFoto = !empty($produk->foto) ? basename($produk->foto) : null;
                 if ($namaFileFoto && file_exists(public_path('uploads/bandeng/' . $namaFileFoto))) {
                     $urlFoto = asset('uploads/bandeng/' . $namaFileFoto);
-                } elseif ($namaFileFoto && file_exists(public_path('uploads/bukti/' . $namaFileFoto))) {
-                    $urlFoto = asset('uploads/bukti/' . $namaFileFoto);
-                } elseif (!empty($produk->foto) && file_exists(public_path($produk->foto))) {
-                    $urlFoto = asset($produk->foto);
+                } elseif ($namaFileFoto && file_exists(public_path('image/' . $namaFileFoto))) {
+                    $urlFoto = asset('image/' . $namaFileFoto);
                 } else {
                     $urlFoto = asset('image/Bandeng1.jpeg');
                 }
@@ -231,5 +229,16 @@
             let total = hargaSatuanGlobal * jumlahSekarang;
             document.getElementById('totalHargaModal').innerText = 'Rp ' + total.toLocaleString('id-ID');
         }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const params = new URLSearchParams(window.location.search);
+            const idTarget = params.get('pesan');
+            if (!idTarget) return;
+
+            const targetBtn = document.querySelector(`button[onclick*="'${idTarget}'"]`);
+            if (targetBtn) {
+                targetBtn.click();
+            }
+        });
     </script>
 @endsection
