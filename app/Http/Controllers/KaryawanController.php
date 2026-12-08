@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use App\Models\Dikirim;
 
 class KaryawanController extends Controller
@@ -13,7 +14,7 @@ class KaryawanController extends Controller
     public function beranda()
     {
         $totalTugas  = Dikirim::count();
-        $dalamProses = Dikirim::whereIn('status_pengiriman', ['Diproses', 'Di Perjalanan'])->count();
+        $dalamProses = Dikirim::whereIn('status_pengiriman', ['Diproses', 'Di Perjalanan', 'Sedang Dikirim', 'Dikirim'])->count();
         $selesai     = Dikirim::whereIn('status_pengiriman', ['Terkirim', 'Selesai'])->count();
 
         $pengiriman = Dikirim::with(['transaksi.customer'])
@@ -30,7 +31,7 @@ class KaryawanController extends Controller
     public function konfirmasi(Request $request)
     {
         $query = Dikirim::with(['transaksi.customer'])
-            ->whereIn('status_pengiriman', ['Diproses', 'Di Perjalanan']);
+            ->whereIn('status_pengiriman', ['Diproses', 'Di Perjalanan', 'Sedang Dikirim', 'Dikirim']);
 
         if ($request->filled('nomor')) {
             $query->where('no_pengiriman', 'like', '%' . $request->nomor . '%');
@@ -46,9 +47,56 @@ class KaryawanController extends Controller
         return view('karyawan.konfirmasi', compact('pengiriman', 'daftarWilayah'));
     }
 
+    public function ubahStatus(Request $request, $no_pengiriman)
+    {
+        $request->validate([
+            'status_pengiriman' => 'required|in:Diproses,Di Perjalanan',
+        ]);
+
+        $paket = Dikirim::where('no_pengiriman', $no_pengiriman)->firstOrFail();
+        $paket->status_pengiriman = $request->status_pengiriman;
+        $paket->save();
+
+        return redirect()->back()->with(
+            'success',
+            'Status paket #' . $no_pengiriman . ' berhasil diperbarui menjadi ' . $request->status_pengiriman . '.'
+        );
+    }
+
+    public function uploadBukti(Request $request, $no_pengiriman)
+    {
+        $request->validate([
+            'bukti_pengiriman' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
+        ]);
+
+        $paket = Dikirim::where('no_pengiriman', $no_pengiriman)->firstOrFail();
+
+        if ($paket->bukti_pengiriman && Storage::disk('public')->exists($paket->bukti_pengiriman)) {
+            Storage::disk('public')->delete($paket->bukti_pengiriman);
+        }
+
+        $path = $request->file('bukti_pengiriman')->store('bukti-pengiriman', 'public');
+
+        $paket->bukti_pengiriman = $path;
+        $paket->save();
+
+        return redirect()->back()->with(
+            'success',
+            'Bukti pengiriman untuk paket #' . $no_pengiriman . ' berhasil disimpan! Silakan klik Selesai Dikirim untuk menyelesaikan paket.'
+        );
+    }
+
     public function prosesSelesai($no_pengiriman)
     {
         $paket = Dikirim::where('no_pengiriman', $no_pengiriman)->firstOrFail();
+
+        if (empty($paket->bukti_pengiriman)) {
+            return redirect()->back()->with(
+                'error',
+                'Paket #' . $no_pengiriman . ' belum memiliki bukti pengiriman! Upload bukti terlebih dahulu sebelum konfirmasi selesai.'
+            );
+        }
+
         $paket->status_pengiriman = 'Terkirim';
         $paket->save();
 
@@ -57,7 +105,20 @@ class KaryawanController extends Controller
 
     public function semuaSelesai()
     {
-        Dikirim::whereIn('status_pengiriman', ['Diproses', 'Di Perjalanan'])
+        $tanpaBukti = Dikirim::whereIn('status_pengiriman', ['Diproses', 'Di Perjalanan', 'Sedang Dikirim', 'Dikirim'])
+            ->where(function ($q) {
+                $q->whereNull('bukti_pengiriman')->orWhere('bukti_pengiriman', '');
+            })
+            ->count();
+
+        if ($tanpaBukti > 0) {
+            return redirect()->back()->with(
+                'error',
+                'Masih ada ' . $tanpaBukti . ' paket yang belum diupload bukti pengirimannya.'
+            );
+        }
+
+        Dikirim::whereIn('status_pengiriman', ['Diproses', 'Di Perjalanan', 'Sedang Dikirim', 'Dikirim'])
             ->update(['status_pengiriman' => 'Terkirim']);
 
         return redirect()->back()->with('success', 'Semua paket berhasil dikonfirmasi selesai!');
@@ -104,7 +165,7 @@ class KaryawanController extends Controller
 
         $totalManifes  = Dikirim::count();
         $totalDiproses = Dikirim::where('status_pengiriman', 'Diproses')->count();
-        $totalDikirim  = Dikirim::where('status_pengiriman', 'Di Perjalanan')->count();
+        $totalDikirim  = Dikirim::whereIn('status_pengiriman', ['Di Perjalanan', 'Sedang Dikirim', 'Dikirim'])->count();
         $totalSelesai  = Dikirim::whereIn('status_pengiriman', ['Terkirim', 'Selesai'])->count();
 
         return view('karyawan.data', compact(
@@ -121,7 +182,7 @@ class KaryawanController extends Controller
     public function riwayat(Request $request)
     {
         $query = Dikirim::with(['transaksi.customer'])
-            ->where('status_pengiriman', 'Terkirim');
+            ->whereIn('status_pengiriman', ['Terkirim', 'Selesai']);
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -150,9 +211,9 @@ class KaryawanController extends Controller
         $riwayat = $query->orderByDesc('no_pengiriman')->paginate(10)->withQueryString();
         $daftarWilayah = Dikirim::daftarWilayah();
 
-        $totalSelesai = Dikirim::where('status_pengiriman', 'Terkirim')->count();
+        $totalSelesai = Dikirim::whereIn('status_pengiriman', ['Terkirim', 'Selesai'])->count();
 
-        $queryBulan = Dikirim::where('status_pengiriman', 'Terkirim');
+        $queryBulan = Dikirim::whereIn('status_pengiriman', ['Terkirim', 'Selesai']);
         if ($kolomTanggal) {
             if ($request->filled('bulan')) {
                 $parts = explode('-', $bulanDipilih);
