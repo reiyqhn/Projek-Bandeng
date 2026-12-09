@@ -173,6 +173,8 @@ Route::middleware(['auth:karyawan'])->prefix('karyawan')->name('karyawan.')->gro
     Route::get('/beranda', [KaryawanController::class, 'beranda'])->name('beranda');
     Route::get('/konfirmasi', [KaryawanController::class, 'konfirmasi'])->name('konfirmasi');
     Route::post('/konfirmasi/semua-selesai', [KaryawanController::class, 'semuaSelesai'])->name('semuaSelesai');
+    Route::post('/konfirmasi/{no_pengiriman}/status', [KaryawanController::class, 'ubahStatus'])->name('ubahStatus');
+    Route::post('/konfirmasi/{no_pengiriman}/bukti', [KaryawanController::class, 'uploadBukti'])->name('uploadBukti');
     Route::post('/konfirmasi/{id}/selesai', [KaryawanController::class, 'prosesSelesai'])->name('prosesSelesai');
 
     Route::get('/data', [KaryawanController::class, 'dataPengiriman'])->name('data');

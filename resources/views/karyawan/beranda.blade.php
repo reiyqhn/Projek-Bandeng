@@ -11,6 +11,12 @@
         </div>
     @endif
 
+    @if (session('error'))
+        <div class="auto-hide-alert rounded-xl px-4 py-3 text-sm bg-rose-500/20 border border-rose-400/50 text-rose-200">
+            <i class="fa-solid fa-circle-exclamation mr-2"></i>{{ session('error') }}
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="card-glass rounded-2xl p-6 shadow-xl flex items-center gap-5">
             <div class="w-14 h-14 rounded-2xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-300 text-2xl shrink-0">
@@ -70,10 +76,11 @@
                         $namaCus = $item->transaksi->customer->nama_customer
                             ?? $item->transaksi->customer->nama
                             ?? ($item['nama'] ?? '-');
+                        $sudahSelesai = in_array($status, ['Terkirim', 'Selesai']);
 
                         $badgeClass = match ($status) {
                             'Terkirim', 'Selesai' => 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
-                            'Di Perjalanan', 'Dikirim' => 'bg-sky-500/20 text-sky-300 border-sky-400/40',
+                            'Di Perjalanan', 'Sedang Dikirim', 'Dikirim' => 'bg-sky-500/20 text-sky-300 border-sky-400/40',
                             default => 'bg-amber-500/20 text-amber-300 border-amber-400/40',
                         };
                     @endphp
@@ -91,16 +98,16 @@
                         </div>
 
                         <div class="shrink-0">
-                            @if (!in_array($status, ['Terkirim', 'Selesai']))
-                                <form action="{{ route('karyawan.prosesSelesai', $noKirim) }}" method="POST">
-                                    @csrf
-                                    <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold shadow transition cursor-pointer">
-                                        <i class="fa-solid fa-check mr-1"></i> Konfirmasi
-                                    </button>
-                                </form>
+                            @if (!$sudahSelesai)
+                                <a href="{{ route('karyawan.konfirmasi', ['nomor' => $noKirim, 'bukti' => 1]) }}"
+                                   class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold shadow transition inline-flex items-center gap-1.5">
+                                    <i class="fa-solid fa-camera"></i>
+                                    <span>Konfirmasi</span>
+                                </a>
                             @else
-                                <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-semibold">
-                                    <i class="fa-solid fa-circle-check mr-1"></i> Terkirim
+                                <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                    <span>Selesai</span>
                                 </span>
                             @endif
                         </div>
@@ -129,7 +136,7 @@
                     </div>
 
                     <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 text-[#031c2b] font-bold text-sm shadow-lg transition cursor-pointer">
-                        <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari & Konfirmasi
+                        <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari &amp; Konfirmasi
                     </button>
                 </form>
             </div>
