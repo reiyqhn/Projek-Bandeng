@@ -15,6 +15,7 @@ class LaporanController extends Controller
         $statusFilter = $request->input('status');
 
         $hasDikirimTable = Schema::hasTable('dikirim') && Schema::hasColumn('dikirim', 'status_pengiriman');
+        $hasBuktiColumn = $hasDikirimTable && Schema::hasColumn('dikirim', 'bukti_pengiriman');
 
         $query = DB::table('transaksi_penjualan')
             ->leftJoin('customer', 'transaksi_penjualan.id_customer', '=', 'customer.id_customer')
@@ -41,6 +42,12 @@ class LaporanController extends Controller
             $selects[] = DB::raw("COALESCE(dikirim.status_pengiriman, '-') as status_pengiriman");
         } else {
             $selects[] = DB::raw("'-' as status_pengiriman");
+        }
+
+        if ($hasBuktiColumn) {
+            $selects[] = 'dikirim.bukti_pengiriman';
+        } else {
+            $selects[] = DB::raw("NULL as bukti_pengiriman");
         }
 
         $query->select($selects)

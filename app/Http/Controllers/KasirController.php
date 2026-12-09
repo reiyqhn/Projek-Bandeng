@@ -15,26 +15,45 @@ class KasirController extends Controller
     {
         $hariIni = now()->toDateString();
 
-        $totalPenjualan = Transaction::whereDate('tanggal_penjualan',$hariIni)
+        $totalPenjualan = Transaction::whereDate('tanggal_penjualan', $hariIni)
             ->where('status_pembayaran', 'Lunas')
             ->sum('subtotal');
 
-        $transaksiOnline = Transaction::whereDate('tanggal_penjualan',$hariIni)
+        $transaksiOnline = Transaction::whereDate('tanggal_penjualan', $hariIni)
             ->where('status_pembayaran', '!=', 'Batal')
             ->where('no_faktur', 'not like', 'TRX-OFF-%')
             ->where('metode_pemesanan', 'Delivery')
+            ->where(function ($q) {
+                $q->where('metode_pembayaran', 'Cash')
+                  ->orWhere('status_pembayaran', 'Lunas')
+                  ->orWhere(function ($sub) {
+                      $sub->whereNotNull('bukti_pembayaran')
+                          ->where('bukti_pembayaran', '!=', '');
+                  });
+            })
             ->count();
 
-        $transaksiOffline = Transaction::whereDate('tanggal_penjualan',$hariIni)
+        $transaksiOffline = Transaction::whereDate('tanggal_penjualan', $hariIni)
             ->where('status_pembayaran', '!=', 'Batal')
-            ->where(function ($q) {$q->where('no_faktur', 'like', 'TRX-OFF-%')
+            ->where(function ($q) {
+                $q->where('no_faktur', 'like', 'TRX-OFF-%')
                   ->orWhere('metode_pemesanan', '!=', 'Delivery');
             })
             ->count();
 
-        $totalTransaksi = $transaksiOnline +$transaksiOffline;
+        $totalTransaksi = $transaksiOnline + $transaksiOffline;
 
         $transaksiTerbaru = Transaction::with('customer')
+            ->where('status_pembayaran', '!=', 'Batal')
+            ->where(function ($q) {
+                $q->where('no_faktur', 'like', 'TRX-OFF-%')
+                  ->orWhere('metode_pembayaran', 'Cash')
+                  ->orWhere('status_pembayaran', 'Lunas')
+                  ->orWhere(function ($sub) {
+                      $sub->whereNotNull('bukti_pembayaran')
+                          ->where('bukti_pembayaran', '!=', '');
+                  });
+            })
             ->orderBy('tanggal_penjualan', 'desc')
             ->take(5)
             ->get();
@@ -60,12 +79,13 @@ class KasirController extends Controller
             ->orderBy('tanggal_penjualan', 'desc')
             ->get();
 
-        $selectedFaktur =$no_faktur
+        $selectedFaktur = $no_faktur
             ? Transaction::with('customer')->where('no_faktur', $no_faktur)->first()
             : $fakturs->first();
 
         $selectedDetails = collect();
-        if ($selectedFaktur) {$selectedDetails = DB::table('detail_penjualan')
+        if ($selectedFaktur) {
+            $selectedDetails = DB::table('detail_penjualan')
                 ->join('bandeng', 'detail_penjualan.id_bandeng', '=', 'bandeng.id_bandeng')
                 ->where('detail_penjualan.no_faktur', $selectedFaktur->no_faktur)
                 ->select('bandeng.nama_bandeng', 'detail_penjualan.jumlah', 'detail_penjualan.harga_item')
@@ -79,7 +99,7 @@ class KasirController extends Controller
 
     public function kirimFaktur($no_faktur)
     {
-        $trx = Transaction::where('no_faktur',$no_faktur)->firstOrFail();
+        $trx = Transaction::where('no_faktur', $no_faktur)->firstOrFail();
 
         $trx->update([
             'tgl_cetak_faktur' => now()
@@ -89,9 +109,9 @@ class KasirController extends Controller
             ->with('success', 'Faktur #' . $no_faktur . ' berhasil dikirim ke customer!');
     }
 
-    public function konfirmasiPesanan(Request $request,$no_faktur)
+    public function konfirmasiPesanan(Request $request, $no_faktur)
     {
-        $trx = Transaction::with('customer')->where('no_faktur',$no_faktur)->first();
+        $trx = Transaction::with('customer')->where('no_faktur', $no_faktur)->first();
 
         if (!$trx) {
             return back()->with('error', 'Data transaksi tidak ditemukan.');
@@ -101,7 +121,7 @@ class KasirController extends Controller
             return back()->with('error', 'Pesanan yang sudah dibatalkan tidak dapat dikonfirmasi.');
         }
 
-        DB::transaction(function () use ($request,$trx) {
+        DB::transaction(function () use ($request, $trx) {
             $kasirId = Auth::guard('kasir')->user()->id_kasir ?? $trx->id_kasir;
 
             $trx->update([
@@ -110,19 +130,21 @@ class KasirController extends Controller
             ]);
 
             if ($trx->metode_pemesanan === 'Delivery') {
-                $sudahAda = Dikirim::where('no_faktur',$trx->no_faktur)->exists();
+                $sudahAda = Dikirim::where('no_faktur', $trx->no_faktur)->exists();
 
-                if (!$sudahAda) {$idKaryawan = session('id_karyawan')
+                if (!$sudahAda) {
+                    $idKaryawan = session('id_karyawan')
                         ?? DB::table('karyawan')->value('id_karyawan')
                         ?? Dikirim::whereNotNull('id_karyawan')->value('id_karyawan')
                         ?? 'KR002';
 
-                    $alamatTujuan =$request->input('alamat_pengiriman')
+                    $alamatTujuan = $request->input('alamat_pengiriman')
                         ?? ($trx->customer->alamat ?? null)
                         ?? '-';
 
                     $noPengiriman = 'KRM' . date('ymdHis') . rand(10, 99);
-                    while (Dikirim::where('no_pengiriman', $noPengiriman)->exists()) {$noPengiriman = 'KRM' . date('ymdHis') . rand(100, 999);
+                    while (Dikirim::where('no_pengiriman', $noPengiriman)->exists()) {
+                        $noPengiriman = 'KRM' . date('ymdHis') . rand(100, 999);
                     }
 
                     Dikirim::create([
@@ -141,20 +163,20 @@ class KasirController extends Controller
 
     public function tolakPesanan($no_faktur)
     {
-        $pesanan = Transaction::where('no_faktur',$no_faktur)->first();
+        $pesanan = Transaction::where('no_faktur', $no_faktur)->first();
 
         if (!$pesanan) {
             return back()->with('error', 'Data transaksi tidak ditemukan.');
         }
 
-        if ($pesanan->status_pembayaran != 'Batal' &&$pesanan->status_pembayaran != 'Lunas') {
+        if ($pesanan->status_pembayaran != 'Batal' && $pesanan->status_pembayaran != 'Lunas') {
             DB::transaction(function () use ($pesanan) {
-                $details = DB::table('detail_penjualan')->where('no_faktur',$pesanan->no_faktur)->get();
+                $details = DB::table('detail_penjualan')->where('no_faktur', $pesanan->no_faktur)->get();
 
-                foreach ($details as$detail) {
-                    $produk = Produk::where('id_bandeng',$detail->id_bandeng)->lockForUpdate()->first();
+                foreach ($details as $detail) {
+                    $produk = Produk::where('id_bandeng', $detail->id_bandeng)->lockForUpdate()->first();
                     if ($produk) {
-                        $produk->stok +=$detail->jumlah;
+                        $produk->stok += $detail->jumlah;
                         $produk->save();
                     }
                 }
@@ -172,28 +194,32 @@ class KasirController extends Controller
 
     public function riwayatPesanan(Request $request)
     {
-        $jenisTransaksi =$request->get('jenis', 'semua');
-        $metodePembayaran =$request->get('metode', 'semua');
-        $selectedNoFaktur =$request->get('lihat');
+        $jenisTransaksi = $request->get('jenis', 'semua');
+        $metodePembayaran = $request->get('metode', 'semua');
+        $selectedNoFaktur = $request->get('lihat');
 
         $query = Transaction::with('customer')
             ->where('status_pembayaran', 'Lunas');
 
-        if ($jenisTransaksi === 'online') {$query->where('no_faktur', 'not like', 'TRX-OFF-%')
+        if ($jenisTransaksi === 'online') {
+            $query->where('no_faktur', 'not like', 'TRX-OFF-%')
                   ->where('metode_pemesanan', 'Delivery');
-        } elseif ($jenisTransaksi === 'offline') {$query->where(function ($q) {$q->where('no_faktur', 'like', 'TRX-OFF-%')
+        } elseif ($jenisTransaksi === 'offline') {
+            $query->where(function ($q) {
+                $q->where('no_faktur', 'like', 'TRX-OFF-%')
                   ->orWhere('metode_pemesanan', '!=', 'Delivery');
             });
         }
 
         if ($metodePembayaran !== 'semua' && !empty($metodePembayaran)) {
-            $query->where('metode_pembayaran',$metodePembayaran);
+            $query->where('metode_pembayaran', $metodePembayaran);
         }
 
-        $transaksis =$query->orderBy('tanggal_penjualan', 'desc')->get();
+        $transaksis = $query->orderBy('tanggal_penjualan', 'desc')->get();
 
         $detailTransaksi = null;
-        if ($selectedNoFaktur) {$detailTransaksi = Transaction::with('customer')
+        if ($selectedNoFaktur) {
+            $detailTransaksi = Transaction::with('customer')
                 ->where('no_faktur', $selectedNoFaktur)
                 ->first();
         }

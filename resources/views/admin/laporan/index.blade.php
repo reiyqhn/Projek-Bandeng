@@ -167,6 +167,14 @@
                                 @else
                                     <span class="text-secondary small">{{ $statusKirim }}</span>
                                 @endif
+
+                                @if(!empty($row->bukti_pengiriman))
+                                    <div class="mt-1">
+                                        <a href="{{ asset('storage/' . $row->bukti_pengiriman) }}" target="_blank" class="small text-info text-decoration-underline">
+                                            Bukti / Resi
+                                        </a>
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @empty

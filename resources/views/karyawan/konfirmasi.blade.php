@@ -3,6 +3,23 @@
 @section('title', 'Konfirmasi Pengiriman - Bandeng Samudra')
 
 @section('content')
+@php
+    $bersihkanWilayah = function (?string $teks): string {
+        if ($teks === null) {
+            return '';
+        }
+        $bersih = preg_replace('/\s*\(Rp\s*[\d\.,]+\)/i', '', trim($teks));
+        return trim((string) $bersih);
+    };
+
+    $opsiWilayahMentah = $daftarWilayah ?? \App\Models\Dikirim::daftarWilayah();
+    $opsiWilayahBersih = collect($opsiWilayahMentah)
+        ->map(fn($w) => $bersihkanWilayah((string) $w))
+        ->filter()
+        ->unique()
+        ->values();
+@endphp
+
 <div class="space-y-6">
 
     @if (session('success'))
@@ -54,8 +71,8 @@
             <select id="filterWilayah"
                     class="md:w-72 px-3.5 py-2.5 rounded-xl bg-[#041929]/80 border border-teal-800/60 text-xs text-gray-200 focus:outline-none focus:border-teal-400">
                 <option value="">Semua Wilayah</option>
-                @foreach (($daftarWilayah ?? \App\Models\Dikirim::daftarWilayah()) as $wilayahOpsi)
-                    <option value="{{ strtolower($wilayahOpsi) }}" {{ strtolower(request('wilayah', '')) === strtolower($wilayahOpsi) ? 'selected' : '' }}>
+                @foreach ($opsiWilayahBersih as $wilayahOpsi)
+                    <option value="{{ strtolower($wilayahOpsi) }}" {{ strtolower($bersihkanWilayah(request('wilayah', ''))) === strtolower($wilayahOpsi) ? 'selected' : '' }}>
                         {{ $wilayahOpsi }}
                     </option>
                 @endforeach
@@ -108,17 +125,17 @@
                                 ?? '-';
 
                             if (!empty($item->wilayah)) {
-                                $wilayahTampil = trim($item->wilayah);
+                                $wilayahTampil = $bersihkanWilayah($item->wilayah);
                             } elseif ($alamat !== '' && $alamat !== '-') {
                                 $teksAlamat = strtolower($alamat);
                                 $mapWilayah = [
-                                    'Temanggung / Parakan / Bulu (Rp 7.000)'            => ['temanggung', 'parakan', 'bulu'],
-                                    'Kedu / Kranggan / Tlogomulyo (Rp 10.000)'           => ['kedu', 'kranggan', 'tlogomulyo'],
-                                    'Ngadirejo / Selopampang / Pringsurat (Rp 15.000)' => ['ngadirejo', 'selopampang', 'pringsurat'],
-                                    'Candiroto / Kaloran / Jumo (Rp 18.000)'           => ['candiroto', 'kaloran', 'jumo'],
-                                    'Tretep / Bejen / Gemawang / Wonoboyo (Rp 25.000)' => ['tretep', 'bejen', 'gemawang', 'wonoboyo'],
+                                    'Temanggung / Parakan / Bulu'            => ['temanggung', 'parakan', 'bulu'],
+                                    'Kedu / Kranggan / Tlogomulyo'           => ['kedu', 'kranggan', 'tlogomulyo'],
+                                    'Ngadirejo / Selopampang / Pringsurat' => ['ngadirejo', 'selopampang', 'pringsurat'],
+                                    'Candiroto / Kaloran / Jumo'           => ['candiroto', 'kaloran', 'jumo'],
+                                    'Tretep / Bejen / Gemawang / Wonoboyo' => ['tretep', 'bejen', 'gemawang', 'wonoboyo'],
                                 ];
-                                $wilayahTampil = 'Luar Kab. Temanggung via J&T (Rp 20.000)';
+                                $wilayahTampil = 'Luar Kab. Temanggung via J&T';
                                 foreach ($mapWilayah as $label => $keywords) {
                                     foreach ($keywords as $kw) {
                                         if (str_contains($teksAlamat, $kw)) {
@@ -144,7 +161,7 @@
                             <td class="py-4 px-4 font-bold text-teal-300 whitespace-nowrap">#{{ $item->no_pengiriman }}</td>
                             <td class="py-4 px-4 font-medium whitespace-nowrap">{{ $penerima }}</td>
                             <td class="py-4 px-4">
-                                @if ($wilayahTampil !== '-')
+                                @if ($wilayahTampil !== '-' && $wilayahTampil !== '')
                                     <span class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-teal-500/15 text-teal-300 border border-teal-400/30 inline-block">
                                         {{ $wilayahTampil }}
                                     </span>
@@ -368,6 +385,12 @@
         const modal = document.getElementById('modalBuktiKasir');
         const form = document.getElementById('formUploadBuktiKasir');
 
+        function bersihkanWilayahJs(teks) {
+            return String(teks || '')
+                .replace(/\s*\(Rp\s*[\d\.,]+\)/gi, '')
+                .trim();
+        }
+
         function updateStepper(stepIndex) {
             const box1 = document.getElementById('stepBox1');
             const box2 = document.getElementById('stepBox2');
@@ -400,7 +423,7 @@
 
             const noPengiriman = btn.getAttribute('data-no') || '-';
             const penerima = btn.getAttribute('data-penerima') || '-';
-            const wilayah = btn.getAttribute('data-wilayah') || '-';
+            const wilayah = bersihkanWilayahJs(btn.getAttribute('data-wilayah')) || '-';
             const alamat = btn.getAttribute('data-alamat') || '-';
             const statusRaw = btn.getAttribute('data-status-raw') || 'Diproses';
             const statusLabel = btn.getAttribute('data-status-label') || 'Diproses';
@@ -540,7 +563,7 @@
             const existingValues = new Set(Array.from(wilayahSelect.options).map(opt => opt.value));
             const extraWilayah = new Set();
             rows.forEach(function (row) {
-                const w = (row.getAttribute('data-wilayah') || '').trim();
+                const w = bersihkanWilayahJs(row.getAttribute('data-wilayah')).toLowerCase();
                 if (w && w !== '-' && !existingValues.has(w)) {
                     extraWilayah.add(w);
                 }
@@ -565,12 +588,12 @@
         function terapkanFilter() {
             if (!searchInput || !wilayahSelect) return;
             const keyword = (searchInput.value || '').toLowerCase().trim();
-            const selectedWilayah = (wilayahSelect.value || '').toLowerCase().trim();
+            const selectedWilayah = bersihkanWilayahJs(wilayahSelect.value).toLowerCase();
             let visibleCount = 0;
 
             rows.forEach(function (row) {
                 const searchData = row.getAttribute('data-search') || '';
-                const rowWilayah = row.getAttribute('data-wilayah') || '';
+                const rowWilayah = bersihkanWilayahJs(row.getAttribute('data-wilayah')).toLowerCase();
 
                 const matchSearch = !keyword || searchData.includes(keyword);
                 const matchWilayah = !selectedWilayah || rowWilayah === selectedWilayah;

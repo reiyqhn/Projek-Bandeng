@@ -12,24 +12,48 @@
 
     <div class="d-flex flex-column gap-3 pb-5">
         @forelse($notifikasi as $item)
+            @php
+                $isLunas = $item->status_pembayaran == 'Lunas';
+                $isBatal = $item->status_pembayaran == 'Batal';
+                $fakturSudahDikirim = $isLunas && !empty($item->tgl_cetak_faktur);
+                $isMenungguBayarOnline = $item->status_pembayaran == 'Belum Lunas' && !$item->bukti_pembayaran && $item->metode_pembayaran != 'Cash';
+
+                if ($fakturSudahDikirim) {
+                    $borderCard = 'rgba(52, 211, 153, 0.65)';
+                } elseif ($isMenungguBayarOnline) {
+                    $borderCard = 'rgba(255, 183, 77, 0.6)';
+                } else {
+                    $borderCard = 'rgba(255, 255, 255, 0.18)';
+                }
+            @endphp
+
             <div class="p-3 p-md-4 rounded-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3" 
                  style="background: rgba(255, 255, 255, 0.08); 
                         backdrop-filter: blur(16px); 
                         -webkit-backdrop-filter: blur(16px); 
-                        border: 1.5px solid {{ !empty($item->tgl_cetak_faktur) && $item->status_pembayaran == 'Lunas' ? 'rgba(52, 211, 153, 0.65)' : ($item->status_pembayaran == 'Belum Lunas' && !$item->bukti_pembayaran && $item->metode_pembayaran != 'Cash' ? 'rgba(255, 183, 77, 0.6)' : 'rgba(255, 255, 255, 0.18)') }}; 
+                        border: 1.5px solid {{ $borderCard }}; 
                         box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.25);">
                 
                 <div>
                     <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
                         <strong class="text-white" style="font-size: 1.05rem;">Pesanan #{{ $item->no_faktur }}</strong>
                         
-                        @if($item->status_pembayaran == 'Batal')
+                        @if($isBatal)
                             <span class="badge bg-danger" style="font-size: 0.7rem; border-radius: 20px; padding: 5px 10px;">Batal</span>
-                        @elseif($item->status_pembayaran == 'Lunas')
+                        @elseif($isLunas)
                             <span class="badge bg-success" style="font-size: 0.7rem; border-radius: 20px; padding: 5px 10px;">Lunas</span>
-                            @if(!empty($item->tgl_cetak_faktur))
+                            @if($fakturSudahDikirim)
                                 <span class="badge bg-info text-dark" style="font-size: 0.7rem; border-radius: 20px; padding: 5px 10px;">
                                     <i class="bi bi-file-earmark-check-fill me-1"></i> Faktur Diterima
+                                </span>
+                            @else
+                                <span class="badge bg-secondary text-white" style="font-size: 0.7rem; border-radius: 20px; padding: 5px 10px;">
+                                    Menunggu Kirim Faktur
+                                </span>
+                            @endif
+                            @if(!empty($item->status_pengiriman))
+                                <span class="badge bg-primary text-white" style="font-size: 0.7rem; border-radius: 20px; padding: 5px 10px;">
+                                    {{ $item->status_pengiriman }}
                                 </span>
                             @endif
                         @elseif($item->metode_pembayaran == 'Cash')
@@ -48,13 +72,13 @@
                     </small>
                     
                     <p class="mb-0 text-white-50 mt-1" style="font-size: 0.85rem;">
-                        @if($item->status_pembayaran == 'Batal')
+                        @if($isBatal)
                             Pesanan telah dibatalkan.
-                        @elseif($item->status_pembayaran == 'Lunas')
-                            @if(!empty($item->tgl_cetak_faktur))
+                        @elseif($isLunas)
+                            @if($fakturSudahDikirim)
                                 Faktur penjualan telah dikirim oleh kasir pada {{ \Carbon\Carbon::parse($item->tgl_cetak_faktur)->translatedFormat('d F Y, H:i') }} WIB.
                             @else
-                                Pembayaran berhasil dikonfirmasi! Pesananmu sedang diproses.
+                                Pembayaran berhasil dikonfirmasi! Menunggu kasir mengirimkan faktur.
                             @endif
                         @elseif($item->metode_pembayaran == 'Cash')
                             Pesanan berhasil dibuat. Siapkan uang tunai saat pengiriman/pengambilan barang.
@@ -73,17 +97,23 @@
                         Rp {{ number_format($item->subtotal, 0, ',', '.') }}
                     </span>
 
-                    @if($item->status_pembayaran == 'Lunas')
-                        <a href="{{ route('pesanan.faktur', $item->no_faktur) }}" class="btn btn-sm text-white fw-semibold px-3 py-2" style="background: {{ !empty($item->tgl_cetak_faktur) ? 'linear-gradient(90deg, #10b981 0%, #059669 100%)' : 'rgba(255, 255, 255, 0.15)' }}; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 10px; font-size: 0.82rem;">
+                    @if($fakturSudahDikirim)
+                        <a href="{{ route('pesanan.faktur', $item->no_faktur) }}" class="btn btn-sm text-white fw-semibold px-3 py-2" style="background: linear-gradient(90deg, #10b981 0%, #059669 100%); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 10px; font-size: 0.82rem;">
                             <i class="bi bi-receipt me-1"></i> Lihat Faktur
                         </a>
-                    @elseif($item->metode_pembayaran == 'Cash' && $item->status_pembayaran != 'Batal')
+                    @elseif($item->metode_pembayaran == 'Cash' && !$isBatal)
                         <a href="{{ route('pesanan.konfirmasi', $item->no_faktur) }}" class="btn btn-sm text-white fw-semibold px-3 py-2" style="background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 10px; font-size: 0.82rem;">
                             <i class="bi bi-receipt me-1"></i> Lihat Detail
                         </a>
                     @elseif($item->status_pembayaran == 'Belum Lunas' && !$item->bukti_pembayaran)
                         <a href="{{ route('pesanan.pembayaran', $item->no_faktur) }}" class="btn btn-sm text-white fw-semibold px-3 py-2" style="background: linear-gradient(90deg, #00b4d8 0%, #0077b6 100%); border-radius: 10px; font-size: 0.82rem;">
                             Bayar Sekarang <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    @endif
+
+                    @if(!empty($item->bukti_pengiriman))
+                        <a href="{{ asset('storage/' . $item->bukti_pengiriman) }}" target="_blank" class="btn btn-sm text-white fw-semibold px-3 py-1.5" style="background: rgba(20, 184, 166, 0.25); border: 1px solid rgba(45, 212, 191, 0.5); border-radius: 10px; font-size: 0.78rem;">
+                            <i class="bi bi-image me-1"></i> Lihat Bukti / Resi
                         </a>
                     @endif
                 </div>

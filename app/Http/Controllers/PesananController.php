@@ -159,7 +159,7 @@ class PesananController extends Controller
 
         $customerId = Auth::user()->id_customer ?? null;
         $kasir = DB::table('kasir')->first();
-        
+
         if (!$customerId || !$kasir) {
             return back()->with('error', 'Data Customer yang login atau Kasir belum valid.');
         }
@@ -171,7 +171,7 @@ class PesananController extends Controller
             DB::transaction(function () use ($noFaktur, $request, $cart, $totalBayar, $ongkir, $customerId, $kasir, $isTakeaway) {
                 foreach ($cart as $item) {
                     $produkModel = Produk::where('id_bandeng', $item['_id'])->lockForUpdate()->first();
-                    
+
                     if (!$produkModel || $produkModel->stok < $item['jumlah']) {
                         $sisa = $produkModel ? $produkModel->stok : 0;
                         $namaProduk = $produkModel ? ($produkModel->nama_bandeng ?? 'produk') : 'produk';
@@ -192,10 +192,10 @@ class PesananController extends Controller
                     'tanggal_penjualan' => now(),
                     'tgl_cetak_faktur' => null,
                     'metode_pembayaran' => $request->metode_pembayaran,
-                    'status_pembayaran' => 'Belum Lunas', 
+                    'status_pembayaran' => 'Belum Lunas',
                     'metode_pemesanan' => $request->metode_pesanan,
                     'ongkir' => $ongkir,
-                    'subtotal' => $totalBayar, 
+                    'subtotal' => $totalBayar,
                     'kembalian' => 0
                 ]);
 
@@ -268,8 +268,8 @@ class PesananController extends Controller
         DB::table('transaksi_penjualan')
             ->where('no_faktur', $noFaktur)
             ->update([
-                'bukti_pembayaran' => $namaFile, 
-                'status_pembayaran' => 'Belum Lunas' 
+                'bukti_pembayaran' => $namaFile,
+                'status_pembayaran' => 'Belum Lunas'
             ]);
 
         return redirect()->route('pesanan.konfirmasi', $noFaktur)->with('success', 'Bukti pembayaran berhasil dikirim!');
@@ -310,7 +310,11 @@ class PesananController extends Controller
             ->select('bandeng.nama_bandeng', 'detail_penjualan.jumlah', 'detail_penjualan.harga_item')
             ->get();
 
-        return view('pesanan.faktur', compact('faktur', 'details'));
+        $pengiriman = DB::table('dikirim')
+            ->where('no_faktur', $noFaktur)
+            ->first();
+
+        return view('pesanan.faktur', compact('faktur', 'details', 'pengiriman'));
     }
 
     public function riwayatPesanan() {
@@ -341,7 +345,7 @@ class PesananController extends Controller
         $transaksis = DB::table('transaksi_penjualan')
             ->where('id_customer', $customerId)
             ->where('status_pembayaran', 'Belum Lunas')
-            ->where('metode_pembayaran', '!=', 'Cash') 
+            ->where('metode_pembayaran', '!=', 'Cash')
             ->get();
 
         foreach ($transaksis as $trx) {
@@ -354,8 +358,15 @@ class PesananController extends Controller
         }
 
         $notifikasi = DB::table('transaksi_penjualan')
-            ->where('id_customer', $customerId)
-            ->orderBy('tanggal_penjualan', 'desc')
+            ->leftJoin('dikirim', 'transaksi_penjualan.no_faktur', '=', 'dikirim.no_faktur')
+            ->where('transaksi_penjualan.id_customer', $customerId)
+            ->select(
+                'transaksi_penjualan.*',
+                'dikirim.no_pengiriman',
+                'dikirim.status_pengiriman',
+                'dikirim.bukti_pengiriman'
+            )
+            ->orderBy('transaksi_penjualan.tanggal_penjualan', 'desc')
             ->get();
 
         return view('pesanan.notifikasi', compact('notifikasi'));
@@ -363,7 +374,7 @@ class PesananController extends Controller
 
     private function jalankanExpiredInternal($no_faktur){
         $pesanan = DB::table('transaksi_penjualan')->where('no_faktur', $no_faktur)->first();
-    
+
         if ($pesanan && $pesanan->status_pembayaran == 'Belum Lunas') {
             DB::transaction(function () use ($pesanan) {
                 $details = DB::table('detail_penjualan')->where('no_faktur', $pesanan->no_faktur)->get();

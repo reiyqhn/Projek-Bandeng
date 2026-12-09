@@ -10,7 +10,7 @@ class Dikirim extends Model
     protected $primaryKey = 'no_pengiriman';
     public $incrementing = false;
     protected $keyType = 'string';
-    public $timestamps = false; 
+    public $timestamps = false;
 
     protected $fillable = [
         'no_pengiriman',
@@ -22,16 +22,39 @@ class Dikirim extends Model
         'status_pengiriman',
     ];
 
-    public static function daftarWilayah(): array
+    public static function tarifOngkirWilayah(): array
     {
         return [
-            'Temanggung / Parakan / Bulu (Rp 7.000)',
-            'Kedu / Kranggan / Tlogomulyo (Rp 10.000)',
-            'Ngadirejo / Selopampang / Pringsurat (Rp 15.000)',
-            'Candiroto / Kaloran / Jumo (Rp 18.000)',
-            'Tretep / Bejen / Gemawang / Wonoboyo (Rp 25.000)',
-            'Luar Kab. Temanggung via J&T (Rp 20.000)',
+            'Temanggung / Parakan / Bulu'            => 7000,
+            'Kedu / Kranggan / Tlogomulyo'           => 10000,
+            'Ngadirejo / Selopampang / Pringsurat' => 15000,
+            'Candiroto / Kaloran / Jumo'           => 18000,
+            'Tretep / Bejen / Gemawang / Wonoboyo' => 25000,
+            'Luar Kab. Temanggung via J&T'         => 35000,
         ];
+    }
+
+    public static function daftarWilayah(): array
+    {
+        return array_keys(static::tarifOngkirWilayah());
+    }
+
+    public static function ongkirDariWilayah(?string $wilayah): int
+    {
+        if (empty($wilayah)) {
+            return 0;
+        }
+
+        $bersih = trim((string) preg_replace('/\s*\(Rp\s*[\d\.,]+\)/i', '', $wilayah));
+        $tarif = static::tarifOngkirWilayah();
+
+        foreach ($tarif as $nama => $nominal) {
+            if (strcasecmp($nama, $bersih) === 0) {
+                return (int) $nominal;
+            }
+        }
+
+        return 0;
     }
 
     public function transaksi()

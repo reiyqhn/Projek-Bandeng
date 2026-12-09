@@ -32,7 +32,6 @@
             @method('PUT')
 
             <div class="row g-4">
-                <!-- ID Customer (Otomatis / Tidak Bisa Diubah) -->
                 <div class="col-md-6">
                     <label class="form-label text-white-50 small fw-semibold text-uppercase">ID Customer (Otomatis)</label>
                     <div class="input-group">

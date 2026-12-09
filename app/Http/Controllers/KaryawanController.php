@@ -37,8 +37,8 @@ class KaryawanController extends Controller
             $query->where('no_pengiriman', 'like', '%' . $request->nomor . '%');
         }
 
-        if ($request->filled('wilayah')) {
-            $query->where('wilayah', 'like', '%' . $request->wilayah . '%');
+        if ($request->filled('wilayah') && $request->wilayah !== 'Semua Wilayah') {
+            $this->terapkanFilterWilayah($query, $request->wilayah);
         }
 
         $pengiriman = $query->orderByDesc('no_pengiriman')->get();
@@ -132,13 +132,16 @@ class KaryawanController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('no_pengiriman', 'like', '%' . $search . '%')
-                  ->orWhere('alamat_pengiriman', 'like', '%' . $search . '%')
-                  ->orWhere('wilayah', 'like', '%' . $search . '%');
+                  ->orWhere('alamat_pengiriman', 'like', '%' . $search . '%');
+
+                if (Schema::hasColumn('dikirim', 'wilayah')) {
+                    $q->orWhere('wilayah', 'like', '%' . $search . '%');
+                }
             });
         }
 
         if ($request->filled('wilayah') && $request->wilayah != 'Semua Wilayah') {
-            $query->where('wilayah', 'like', '%' . $request->wilayah . '%');
+            $this->terapkanFilterWilayah($query, $request->wilayah);
         }
 
         if ($request->filled('status') && $request->status != 'Semua Status') {
@@ -188,23 +191,36 @@ class KaryawanController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('no_pengiriman', 'like', '%' . $search . '%')
-                  ->orWhere('alamat_pengiriman', 'like', '%' . $search . '%')
-                  ->orWhere('wilayah', 'like', '%' . $search . '%');
+                  ->orWhere('alamat_pengiriman', 'like', '%' . $search . '%');
+
+                if (Schema::hasColumn('dikirim', 'wilayah')) {
+                    $q->orWhere('wilayah', 'like', '%' . $search . '%');
+                }
             });
         }
 
         if ($request->filled('wilayah') && $request->wilayah != 'Semua Wilayah') {
-            $query->where('wilayah', 'like', '%' . $request->wilayah . '%');
+            $this->terapkanFilterWilayah($query, $request->wilayah);
         }
 
         $kolomTanggal = $this->deteksiKolomTanggalDikirim();
         $bulanDipilih = $request->input('bulan');
 
-        if ($kolomTanggal && $request->filled('bulan')) {
+        if ($request->filled('bulan')) {
             $parts = explode('-', $bulanDipilih);
             if (count($parts) === 2) {
-                $query->whereYear($kolomTanggal, $parts[0])
-                      ->whereMonth($kolomTanggal, $parts[1]);
+                $tahun = (int) $parts[0];
+                $bulan = (int) $parts[1];
+
+                if ($kolomTanggal) {
+                    $query->whereYear($kolomTanggal, $tahun)
+                          ->whereMonth($kolomTanggal, $bulan);
+                } elseif (Schema::hasTable('transaksi_penjualan') && Schema::hasColumn('transaksi_penjualan', 'tanggal_penjualan')) {
+                    $query->whereHas('transaksi', function ($q) use ($tahun, $bulan) {
+                        $q->whereYear('tanggal_penjualan', $tahun)
+                          ->whereMonth('tanggal_penjualan', $bulan);
+                    });
+                }
             }
         }
 
@@ -214,17 +230,30 @@ class KaryawanController extends Controller
         $totalSelesai = Dikirim::whereIn('status_pengiriman', ['Terkirim', 'Selesai'])->count();
 
         $queryBulan = Dikirim::whereIn('status_pengiriman', ['Terkirim', 'Selesai']);
-        if ($kolomTanggal) {
-            if ($request->filled('bulan')) {
-                $parts = explode('-', $bulanDipilih);
-                if (count($parts) === 2) {
-                    $queryBulan->whereYear($kolomTanggal, $parts[0])
-                               ->whereMonth($kolomTanggal, $parts[1]);
+        if ($request->filled('bulan')) {
+            $parts = explode('-', $bulanDipilih);
+            if (count($parts) === 2) {
+                $tahun = (int) $parts[0];
+                $bulan = (int) $parts[1];
+
+                if ($kolomTanggal) {
+                    $queryBulan->whereYear($kolomTanggal, $tahun)
+                               ->whereMonth($kolomTanggal, $bulan);
+                } elseif (Schema::hasTable('transaksi_penjualan') && Schema::hasColumn('transaksi_penjualan', 'tanggal_penjualan')) {
+                    $queryBulan->whereHas('transaksi', function ($q) use ($tahun, $bulan) {
+                        $q->whereYear('tanggal_penjualan', $tahun)
+                          ->whereMonth('tanggal_penjualan', $bulan);
+                    });
                 }
-            } else {
-                $queryBulan->whereYear($kolomTanggal, now()->year)
-                           ->whereMonth($kolomTanggal, now()->month);
             }
+        } elseif ($kolomTanggal) {
+            $queryBulan->whereYear($kolomTanggal, now()->year)
+                       ->whereMonth($kolomTanggal, now()->month);
+        } elseif (Schema::hasTable('transaksi_penjualan') && Schema::hasColumn('transaksi_penjualan', 'tanggal_penjualan')) {
+            $queryBulan->whereHas('transaksi', function ($q) {
+                $q->whereYear('tanggal_penjualan', now()->year)
+                  ->whereMonth('tanggal_penjualan', now()->month);
+            });
         }
         $penyelesaianBulanIni = $queryBulan->count();
 
@@ -270,14 +299,19 @@ class KaryawanController extends Controller
             $validated['wilayah'] ?? null
         );
 
-        Dikirim::create([
+        $dataCreate = [
             'no_pengiriman'     => $validated['no_pengiriman'],
             'alamat_pengiriman' => $validated['alamat_pengiriman'],
-            'wilayah'           => $wilayah,
             'status_pengiriman' => $validated['status_pengiriman'],
             'id_karyawan'       => $idKaryawan,
             'no_faktur'         => $noFaktur,
-        ]);
+        ];
+
+        if (Schema::hasColumn('dikirim', 'wilayah')) {
+            $dataCreate['wilayah'] = $wilayah;
+        }
+
+        Dikirim::create($dataCreate);
 
         return redirect()
             ->route('karyawan.data')
@@ -292,13 +326,16 @@ class KaryawanController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('no_pengiriman', 'like', '%' . $search . '%')
-                  ->orWhere('alamat_pengiriman', 'like', '%' . $search . '%')
-                  ->orWhere('wilayah', 'like', '%' . $search . '%');
+                  ->orWhere('alamat_pengiriman', 'like', '%' . $search . '%');
+
+                if (Schema::hasColumn('dikirim', 'wilayah')) {
+                    $q->orWhere('wilayah', 'like', '%' . $search . '%');
+                }
             });
         }
 
         if ($request->filled('wilayah') && $request->wilayah != 'Semua Wilayah') {
-            $query->where('wilayah', 'like', '%' . $request->wilayah . '%');
+            $this->terapkanFilterWilayah($query, $request->wilayah);
         }
 
         if ($request->filled('status') && $request->status != 'Semua Status') {
@@ -329,8 +366,11 @@ class KaryawanController extends Controller
                     ?? $item->transaksi->customer->nama
                     ?? '-';
 
-                $wilayah = $item->wilayah
-                    ?: $this->deteksiWilayahDariAlamat($item->alamat_pengiriman);
+                $wilayahRaw = !empty($item->wilayah)
+                    ? $item->wilayah
+                    : $this->deteksiWilayahDariAlamat($item->alamat_pengiriman);
+
+                $wilayah = trim((string) preg_replace('/\s*\(Rp\s*[\d\.,]+\)/i', '', $wilayahRaw));
 
                 fputcsv($file, [
                     $item->no_pengiriman,
@@ -358,20 +398,69 @@ class KaryawanController extends Controller
         return redirect('/login')->with('success', 'Anda berhasil logout.');
     }
 
+    private function terapkanFilterWilayah($query, string $wilayahInput): void
+    {
+        $wilayahBersih = trim((string) preg_replace('/\s*\(Rp\s*[\d\.,]+\)/i', '', $wilayahInput));
+        $hasWilayahCol = Schema::hasColumn('dikirim', 'wilayah');
+
+        $petaWilayah = [
+            'temanggung / parakan / bulu'            => ['temanggung', 'parakan', 'bulu'],
+            'kedu / kranggan / tlogomulyo'           => ['kedu', 'kranggan', 'tlogomulyo'],
+            'ngadirejo / selopampang / pringsurat' => ['ngadirejo', 'selopampang', 'pringsurat'],
+            'candiroto / kaloran / jumo'           => ['candiroto', 'kaloran', 'jumo'],
+            'tretep / bejen / gemawang / wonoboyo' => ['tretep', 'bejen', 'gemawang', 'wonoboyo'],
+        ];
+
+        $keyLower = strtolower($wilayahBersih);
+
+        $query->where(function ($q) use ($hasWilayahCol, $wilayahBersih, $keyLower, $petaWilayah) {
+            if ($hasWilayahCol) {
+                $q->where('wilayah', 'like', '%' . $wilayahBersih . '%');
+            }
+
+            $methodAwal = $hasWilayahCol ? 'orWhere' : 'where';
+
+            if ($keyLower === 'luar kab. temanggung via j&t') {
+                $semuaLokal = array_merge(...array_values($petaWilayah));
+                $q->{$methodAwal}(function ($sub) use ($semuaLokal) {
+                    $sub->whereNotNull('alamat_pengiriman')
+                        ->where('alamat_pengiriman', '!=', '')
+                        ->where('alamat_pengiriman', '!=', '-');
+                    foreach ($semuaLokal as $kw) {
+                        $sub->where('alamat_pengiriman', 'not like', '%' . $kw . '%');
+                    }
+                });
+            } elseif (isset($petaWilayah[$keyLower])) {
+                $keywords = $petaWilayah[$keyLower];
+                $q->{$methodAwal}(function ($sub) use ($keywords) {
+                    foreach ($keywords as $i => $kw) {
+                        if ($i === 0) {
+                            $sub->where('alamat_pengiriman', 'like', '%' . $kw . '%');
+                        } else {
+                            $sub->orWhere('alamat_pengiriman', 'like', '%' . $kw . '%');
+                        }
+                    }
+                });
+            } else {
+                $q->{$methodAwal}('alamat_pengiriman', 'like', '%' . $wilayahBersih . '%');
+            }
+        });
+    }
+
     private function deteksiWilayahDariAlamat(?string $alamat, ?string $wilayahInput = null): string
     {
         if (!empty($wilayahInput) && $wilayahInput !== 'Pilih Kecamatan / Wilayah Pengiriman') {
-            return trim($wilayahInput);
+            return trim((string) preg_replace('/\s*\(Rp\s*[\d\.,]+\)/i', '', $wilayahInput));
         }
 
         $teks = strtolower($alamat ?? '');
 
         $mapping = [
-            'Temanggung / Parakan / Bulu (Rp 7.000)'             => ['temanggung', 'parakan', 'bulu'],
-            'Kedu / Kranggan / Tlogomulyo (Rp 10.000)'            => ['kedu', 'kranggan', 'tlogomulyo'],
-            'Ngadirejo / Selopampang / Pringsurat (Rp 15.000)'  => ['ngadirejo', 'selopampang', 'pringsurat'],
-            'Candiroto / Kaloran / Jumo (Rp 18.000)'            => ['candiroto', 'kaloran', 'jumo'],
-            'Tretep / Bejen / Gemawang / Wonoboyo (Rp 25.000)'  => ['tretep', 'bejen', 'gemawang', 'wonoboyo'],
+            'Temanggung / Parakan / Bulu'            => ['temanggung', 'parakan', 'bulu'],
+            'Kedu / Kranggan / Tlogomulyo'           => ['kedu', 'kranggan', 'tlogomulyo'],
+            'Ngadirejo / Selopampang / Pringsurat' => ['ngadirejo', 'selopampang', 'pringsurat'],
+            'Candiroto / Kaloran / Jumo'           => ['candiroto', 'kaloran', 'jumo'],
+            'Tretep / Bejen / Gemawang / Wonoboyo' => ['tretep', 'bejen', 'gemawang', 'wonoboyo'],
         ];
 
         foreach ($mapping as $labelWilayah => $keywords) {
@@ -383,7 +472,7 @@ class KaryawanController extends Controller
         }
 
         if ($teks !== '' && $teks !== '-') {
-            return 'Luar Kab. Temanggung via J&T (Rp 20.000)';
+            return 'Luar Kab. Temanggung via J&T';
         }
 
         return '-';
